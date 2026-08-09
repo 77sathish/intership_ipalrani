@@ -243,4 +243,4 @@ class VectorStore:
             f"Total chunks: "
             f"{len(self.chunks)}"
         )
-```
+
