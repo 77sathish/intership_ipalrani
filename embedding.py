@@ -1,11 +1,12 @@
+
 import faiss
-import numpy as np
 import pickle
 from sentence_transformers import SentenceTransformer
 
-# Import functions from chunking.py
-from chunking import load_text, chunk_text
 
+# ==========================================
+# Embedding Model
+# ==========================================
 
 MODEL_NAME = "all-MiniLM-L6-v2"
 
@@ -14,20 +15,32 @@ class VectorStore:
 
     def __init__(self):
         """
-        Initialize embedding model and FAISS index.
+        Initialize the embedding model and FAISS index.
         """
+
+        print("Loading embedding model...")
 
         self.model = SentenceTransformer(MODEL_NAME)
 
-        # MiniLM produces 384-dimensional vectors
+        # all-MiniLM-L6-v2 produces 384-dimensional vectors
         self.dimension = 384
 
-        # FAISS index for cosine similarity
-        self.index = faiss.IndexFlatIP(self.dimension)
+        # FAISS Inner Product index
+        # After normalization, Inner Product = Cosine Similarity
+        self.index = faiss.IndexFlatIP(
+            self.dimension
+        )
 
         # Store original text chunks
         self.chunks = []
 
+        print("Embedding model loaded.")
+        print("FAISS vector store initialized.")
+
+
+    # ==========================================
+    # Add Documents
+    # ==========================================
 
     def add_chunks(self, chunks):
         """
@@ -36,10 +49,16 @@ class VectorStore:
         """
 
         if not chunks:
+            print("No chunks to add.")
             return
 
 
-        # Convert text -> vectors
+        print(
+            f"Creating embeddings for {len(chunks)} chunks..."
+        )
+
+
+        # Convert text into embeddings
         embeddings = self.model.encode(
             chunks,
             convert_to_numpy=True
@@ -47,44 +66,84 @@ class VectorStore:
 
 
         # FAISS requires float32
-        embeddings = embeddings.astype("float32")
-
-
-        # Normalize vectors
-        faiss.normalize_L2(embeddings)
-
-
-        # Add vectors into index
-        self.index.add(embeddings)
-
-
-        # Save original text
-        self.chunks.extend(chunks)
-
-
-        print(
-            f"Added {len(chunks)} chunks. "
-            f"Total vectors: {self.index.ntotal}"
+        embeddings = embeddings.astype(
+            "float32"
         )
 
 
-    def search(self, query, k=2):
+        # Normalize vectors
+        # This allows Inner Product to behave
+        # like cosine similarity
+        faiss.normalize_L2(
+            embeddings
+        )
+
+
+        # Add vectors to FAISS
+        self.index.add(
+            embeddings
+        )
+
+
+        # Store original text
+        self.chunks.extend(
+            chunks
+        )
+
+
+        print(
+            f"Added {len(chunks)} chunks."
+        )
+
+        print(
+            f"Total vectors in FAISS: "
+            f"{self.index.ntotal}"
+        )
+
+
+    # ==========================================
+    # Search
+    # ==========================================
+
+    def search(self, query, k=3):
         """
-        Find most similar chunks.
+        Search for the most relevant chunks
+        for a user's question.
         """
 
+        # If vector store is empty
+        if self.index.ntotal == 0:
+            return []
+
+
+        # Make sure k does not exceed
+        # the number of stored vectors
+        k = min(
+            k,
+            self.index.ntotal
+        )
+
+
+        # Convert user query into embedding
         query_vector = self.model.encode(
             [query],
             convert_to_numpy=True
         )
 
 
-        query_vector = query_vector.astype("float32")
+        # FAISS requires float32
+        query_vector = query_vector.astype(
+            "float32"
+        )
 
 
-        faiss.normalize_L2(query_vector)
+        # Normalize query vector
+        faiss.normalize_L2(
+            query_vector
+        )
 
 
+        # Search FAISS
         distances, indices = self.index.search(
             query_vector,
             k
@@ -93,14 +152,23 @@ class VectorStore:
 
         results = []
 
+
+        # Get matching text chunks
         for idx in indices[0]:
 
             if idx != -1:
-                results.append(self.chunks[idx])
+
+                results.append(
+                    self.chunks[idx]
+                )
 
 
         return results
 
+
+    # ==========================================
+    # Save Vector Store
+    # ==========================================
 
     def save(self, path="store"):
         """
@@ -124,9 +192,27 @@ class VectorStore:
             )
 
 
+        print(
+            "Vector store saved successfully."
+        )
+
+        print(
+            f"FAISS index: {path}.faiss"
+        )
+
+        print(
+            f"Text chunks: {path}.pkl"
+        )
+
+
+    # ==========================================
+    # Load Vector Store
+    # ==========================================
+
     def load(self, path="store"):
         """
-        Load FAISS index and chunks.
+        Load an existing FAISS index
+        and its text chunks.
         """
 
         self.index = faiss.read_index(
@@ -139,158 +225,22 @@ class VectorStore:
             "rb"
         ) as f:
 
-            self.chunks = pickle.load(f)
+            self.chunks = pickle.load(
+                f
+            )
 
-
-# =========================================================
-# MAIN PROGRAM
-# =========================================================
-
-if __name__ == "__main__":
-
-    print("\n==============================")
-    print("  AI Knowledge Assistant")
-    print("  Embedding + FAISS Test")
-    print("==============================\n")
-
-
-    # -----------------------------------------------------
-    # STEP 1: Load document
-    # -----------------------------------------------------
-
-    document_text = load_text(
-        "C:\\Users\\kanth\\Desktop\\Moral Stories.pdf"
-    )
-
-
-    print(
-        f"Document loaded successfully."
-    )
-
-    print(
-        f"Total characters: {len(document_text)}"
-    )
-
-
-    # -----------------------------------------------------
-    # STEP 2: Create chunks
-    # -----------------------------------------------------
-
-    document_chunks = chunk_text(
-        document_text
-    )
-
-
-    print(
-        f"Total chunks created: "
-        f"{len(document_chunks)}"
-    )
-
-
-    # -----------------------------------------------------
-    # STEP 3: Create vector store
-    # -----------------------------------------------------
-
-    vs = VectorStore()
-
-
-    print(
-        "\nEmbedding model loaded."
-    )
-
-
-    # -----------------------------------------------------
-    # STEP 4: Convert chunks into embeddings
-    #         and store them in FAISS
-    # -----------------------------------------------------
-
-    vs.add_chunks(
-        document_chunks
-    )
-
-
-    # -----------------------------------------------------
-    # STEP 5: Test semantic search
-    # -----------------------------------------------------
-
-    query = "What is the moral of the story?"
-
-
-    print(
-        f"\nSearch Query:"
-    )
-
-    print(
-        query
-    )
-
-
-    answer = vs.search(
-        query,
-        k=2
-    )
-
-
-    # -----------------------------------------------------
-    # STEP 6: Display retrieved chunks
-    # -----------------------------------------------------
-
-    print(
-        "\n=============================="
-    )
-
-    print(
-        "Retrieved Chunks"
-    )
-
-    print(
-        "=============================="
-    )
-
-
-    for i, chunk in enumerate(
-        answer,
-        start=1
-    ):
 
         print(
-            f"\n--- Chunk {i} ---"
+            "Vector store loaded successfully."
         )
 
         print(
-            chunk[:500]
+            f"Total vectors: "
+            f"{self.index.ntotal}"
         )
 
-
-    # -----------------------------------------------------
-    # STEP 7: Save FAISS vector store
-    # -----------------------------------------------------
-
-    vs.save(
-        "store"
-    )
-
-
-    print(
-        "\n=============================="
-    )
-
-    print(
-        "Vector store saved successfully."
-    )
-
-    print(
-        "Files created:"
-    )
-
-    print(
-        "store.faiss"
-    )
-
-    print(
-        "store.pkl"
-    )
-
-    print(
-        "==============================\n"
-    )
+        print(
+            f"Total chunks: "
+            f"{len(self.chunks)}"
+        )
+```
