@@ -1,7 +1,10 @@
+
 from pathlib import Path
 
 
-def load_text(file_path="C:\\Users\\kanth\\Desktop\\Moral Stories.pdf"):
+def load_text(
+    file_path=r"C:\Users\kanth\Desktop\Hands-On-Machine-Learning-with-Scikit-Learn-and-TensorFlow.pdf"
+):
     """
     Load text from a .txt or .pdf file.
 
@@ -16,7 +19,9 @@ def load_text(file_path="C:\\Users\\kanth\\Desktop\\Moral Stories.pdf"):
 
     # Check if file exists
     if not path.exists():
-        raise FileNotFoundError(f"File not found: {file_path}")
+        raise FileNotFoundError(
+            f"File not found: {file_path}"
+        )
 
     # Handle PDF files
     if path.suffix.lower() == ".pdf":
@@ -37,9 +42,9 @@ def load_text(file_path="C:\\Users\\kanth\\Desktop\\Moral Stories.pdf"):
 
         except ImportError:
             raise ImportError(
-                "PyMuPDF is required. Install it using: pip install pymupdf"
+                "PyMuPDF is required. "
+                "Install it using: pip install pymupdf"
             )
-
 
     # Handle normal text files
     elif path.suffix.lower() == ".txt":
@@ -48,20 +53,22 @@ def load_text(file_path="C:\\Users\\kanth\\Desktop\\Moral Stories.pdf"):
             encoding="utf-8"
         )
 
-
     else:
         raise ValueError(
             "Only .txt and .pdf files are supported"
         )
 
 
-
-def chunk_text(text, chunk_size=500, overlap=100):
+def chunk_text(
+    text,
+    chunk_size=500,
+    overlap=100
+):
     """
     Split text into overlapping chunks.
 
     Args:
-        text (str): Document text
+        text (str): Text to split
         chunk_size (int): Number of words per chunk
         overlap (int): Words shared between chunks
 
@@ -75,7 +82,6 @@ def chunk_text(text, chunk_size=500, overlap=100):
 
     start = 0
 
-
     while start < len(words):
 
         end = start + chunk_size
@@ -86,41 +92,64 @@ def chunk_text(text, chunk_size=500, overlap=100):
             " ".join(chunk)
         )
 
-
         # Move forward but keep overlap
         start += chunk_size - overlap
-
 
     return chunks
 
 
-
 if __name__ == "__main__":
 
-    # Step 1: Load document
+    # ==========================================
+    # STEP 1: Load document
+    # ==========================================
+
     document_text = load_text(
-        "C:\\Users\\kanth\\Desktop\\Moral Stories.pdf"
+        r"C:\Users\kanth\Desktop\Hands-On-Machine-Learning-with-Scikit-Learn-and-TensorFlow.pdf"
+    )
+
+    print(
+        "Document loaded successfully."
+    )
+
+    print(
+        f"Total characters: {len(document_text)}"
     )
 
 
-    # Step 2: Create chunks
+    # ==========================================
+    # STEP 2: Create chunks
+    # ==========================================
+
     document_chunks = chunk_text(
         document_text
     )
 
 
-    # Step 3: Show result
+    # ==========================================
+    # STEP 3: Show result
+    # ==========================================
+
     print(
-        f"Total chunks created: {len(document_chunks)}"
+        f"Total chunks created: "
+        f"{len(document_chunks)}"
     )
 
 
     print(
         "\nFirst chunk preview:"
     )
-    
 
 
-    print(
-        document_chunks[0][:200]
-    )
+    if document_chunks:
+
+        print(
+            document_chunks[0][:200]
+        )
+
+    else:
+
+        print(
+            "No chunks were created."
+        )
+
