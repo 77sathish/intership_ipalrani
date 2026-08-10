@@ -36,7 +36,7 @@ class ChatResponse(BaseModel):
 print("Loading document...")
 
 document_text = load_text(
-    r"C:\Users\kanth\Desktop\Moral Stories.pdf"
+    r"C:\Users\kanth\Desktop\Hands-On-Machine-Learning-with-Scikit-Learn-and-TensorFlow.pdf"
 )
 
 print("Creating chunks...")
